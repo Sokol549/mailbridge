@@ -79,9 +79,21 @@ class AppRepository private constructor(context: Context) {
     }
 
     private suspend fun syncLoop() {
+        // Chat-like freshness while the app process is alive: poll every 10s.
+        // When the process is killed, WorkManager keeps 15-minute background sync.
         while (true) {
             try { syncOnce() } catch (e: Exception) { Log.w(TAG, "sync failed", e) }
-            delay(20_000)
+            delay(10_000)
+        }
+    }
+
+    /** Catch the reply fast right after sending: 4s, then 12s, then 30s. */
+    private fun scheduleReplyCatchUp() {
+        scope.launch {
+            for (delayMs in longArrayOf(4_000, 12_000, 30_000)) {
+                delay(delayMs)
+                try { syncOnce() } catch (_: Exception) { }
+            }
         }
     }
 
@@ -128,6 +140,10 @@ class AppRepository private constructor(context: Context) {
             loadMessages(email)
             db.resetUnread(email)
             refreshChats()
+            // immediate freshness on open
+            scope.launch {
+                try { syncOnce() } catch (_: Exception) { }
+            }
         }
     }
 
@@ -182,6 +198,7 @@ class AppRepository private constructor(context: Context) {
             } else {
                 sendEncrypted(acc, contact, text, id)
             }
+            scheduleReplyCatchUp()
         }
     }
 
