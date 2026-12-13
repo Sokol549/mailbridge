@@ -119,9 +119,11 @@ class MailClient:
             self._conn = None
 
     def fetch_unseen(self):
-        """Fetch unseen E2E* messages from INBOX (marks them seen).
+        """Fetch unseen E2E* messages from INBOX without marking them seen.
 
-        Non-E2E mail is left completely untouched (stays unseen in INBOX).
+        Uses BODY.PEEK so messages the bridge leaves for the phone client
+        (its own replies) stay unseen. Callers must add_flags(\\Seen) for
+        messages they consume. Non-E2E mail is left untouched.
         Returns [(uid, IncomingMessage)].
         """
         self._ensure_connected()
@@ -129,8 +131,8 @@ class MailClient:
         if not uids:
             return []
         results = []
-        for uid, data in self._conn.fetch(uids, ["RFC822"]).items():
-            raw = data.get(b"RFC822")
+        for uid, data in self._conn.fetch(uids, ["BODY.PEEK[]"]).items():
+            raw = data.get(b"BODY[]") or data.get(b"RFC822")
             if not raw:
                 continue
             try:
@@ -154,11 +156,20 @@ class MailClient:
         try:
             self._ensure_archive_folder()
             self._conn.copy(uids, self.archive_folder)
-            self._conn.add_flags(uids, [b"\\Deleted"])
+            self._conn.add_flags(uids, [b"\\Seen", b"\\Deleted"])
             self._conn.expunge()
             log.debug("archived %d message(s) to %s", len(uids), self.archive_folder)
         except Exception:
             log.exception("archive move failed for uids=%s", uids)
+
+    def mark_unread(self, uids):
+        """Clear \\Seen (message stays in INBOX for the phone client)."""
+        if not uids:
+            return
+        try:
+            self._conn.remove_flags(uids, [b"\\Seen"])
+        except Exception:
+            log.exception("mark_unread failed for uids=%s", uids)
 
     def close(self):
         if self._conn:

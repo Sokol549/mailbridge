@@ -74,6 +74,8 @@ def main():
                 consumed = bot.handle_incoming(message)
                 if consumed:
                     imap.move_to_archive([message.uid])
+                else:
+                    imap.mark_unread([message.uid])
         except KeyboardInterrupt:
             log.info("shutting down")
             imap.close()
