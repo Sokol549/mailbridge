@@ -1,66 +1,87 @@
-# mailbridge — почтовый мост LibreChat с E2E-шифрованием
+# E2E Mail — зашифрованный чат поверх обычной почты
 
-Мост принимает PGP-письма на выделенный Яндекс-аккаунт, расшифровывает их,
-ходит в LibreChat под твоим аккаунтом и отвечает зашифрованным письмом.
-Переписки появляются в обычном интерфейсе LibreChat.
+Мессенджер для Android, который доставляет сообщения через обычную почту
+(Яндекс или Mail.ru), шифруя всё содержимое PGP. Для провайдера это просто
+парочка писем — прочитать их может только получатель с ключом.
 
-Пара к мосту — Android-приложение (каталог `app/`), которое тоже общается
-по почте и шифрует всё содержимое PGP (PGPainless). Собеседники ставят то
-же приложение — между вами тоже сквозное шифрование.
-
-## Как это работает
+В пару к приложению идёт **мост** — Python-сервис, который принимает письма,
+расшифровывает, отправляет текст в LibreChat (ваш аккаунт) и отвечает
+зашифрованным письмом. Переписки с ботом появляются в обычном интерфейсе
+LibreChat.
 
 ```
-[Android-приложение] --IMAP/SMTP--> Яндекс.Почта <--IMAP/SMTP-- [Мост (VM)] --HTTPS--> LibreChat
+[Приложение] --IMAP/SMTP--> Почта <--IMAP/SMTP-- [Мост (сервер)] --HTTPS--> LibreChat
+      |                                                              |
+  PGP-ключи собеседников                                        модель отвечает
 ```
 
-- Тело письма — ASCII-armored PGP-блок. Тема — только служебный тег (`E2E <tag>`), без содержания.
-- Ключи Ed25519+X25519 (или RSA-3072), генерируются автоматически.
-- Обмен ключами: письмо с темой `E2E-KEY-EXCHANGE`, в теле — armored public key.
-  Получив его, сторона сохраняет ключ и отвечает своим.
-- Ящик моста: один чат на тег треда; команда `/new` сбрасывает контекст LibreChat.
+## Возможности
 
-## Команды бота (в расшифрованном тексте)
+- **Чат, а не почта**: список чатов, пузыри, статусы доставки, уведомления —
+  интерфейс мессенджера. Почта используется только как зашифрованный транспорт.
+- **Провайдеры**: Яндекс (`imap.yandex.ru:993`) и Mail.ru (`imap.mail.ru:993`) —
+  выбор на экране входа; работает с паролем приложения.
+- **Сквозное шифрование**: Ed25519/X25519 (PGPainless на Android, GnuPG на мосту).
+  Обмен ключами — автоматический handshake-письмом; отпечаток виден в шапке чата.
+- **Мгновенная доставка**: foreground-сервис держит IMAP IDLE — сервер сам
+  сообщает о новом письме; уведомления приходят через секунду.
+- **Чистый ящик**: обработанные письма автоматически переносятся в папку `E2E`,
+  обычная почта не трогается.
+- **Чат с LibreChat**: отдельный чат с ботом-мостом, команды `/new`, `/model`,
+  `/model <имя>`, `/help`; креды LibreChat вводятся в приложении и передаются
+  мосту зашифрованным сообщением (`LC-CONFIG`).
+- **Переписка с людьми**: собеседник ставит то же приложение — между вами E2E
+  без какого-либо сервера.
 
-- `/new` — новый диалог (сброс контекста)
-- `/model` — список моделей; `/model <имя>` — переключить
-- `/help` — справка
+## Структура
 
-## Установка на VM (devserver, /srv/projects/mailbridge)
+- `app/` — Android-приложение (Kotlin, Jetpack Compose, PGPainless, Jakarta Mail)
+- `bridge/` — Python-мост (imapclient, python-gnupg, httpx)
+- `scripts/` — тестовый клиент (имитация приложения) и smoke-тест LibreChat
+- `deploy/` — systemd-юнит для моста
+- `docker-compose.test.yml` — GreenMail для локального E2E-тестирования
+
+## Настройка приложения
+
+1. Установите APK (см. Releases), разрешите установку и уведомления.
+2. Выберите провайдера (Яндекс / Mail.ru), введите адрес почты и
+   **пароль приложения** (создаётся в настройках безопасности провайдера;
+   обычный пароль не подойдёт).
+3. Адрес бота-моста — если хотите чат с ИИ; LibreChat-креды — опционально,
+   проверяются кнопкой до подключения.
+4. Первое сообщение автоматически отправляет handshake — ключи обменяются.
+
+## Настройка моста (сервер/VM)
 
 ```bash
 cd /srv/projects/mailbridge
 python3 -m venv venv && venv/bin/pip install -r requirements.txt
-cp config.example.yaml config.yaml && nano config.yaml   # credы + chmod 600 config.yaml
+cp config.example.yaml config.yaml && nano config.yaml   # imap_host/smtp_host провайдера
+chmod 600 config.yaml
 sudo cp deploy/lc-mail-bridge.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now lc-mail-bridge
 journalctl -u lc-mail-bridge -f
 ```
 
-## Подготовка Яндекс-аккаунта бота
+Креды LibreChat не обязательно прописывать в конфиге — их можно отправить
+мосту из приложения (команда `LC-CONFIG` зашифрованным письмом), мост
+проверит вход и сохранит их сам.
 
-1. Создай отдельный аккаунт (например `lc.bot.<x>@yandex.ru`).
-2. Настройки → «Почтовые программы» → включить IMAP.
-3. Безопасность → «Пароли приложений» → создать пароль для почты, вписать в config.yaml.
-
-## Тестовый стенд (без реальных аккаунтов)
+## Тесты
 
 ```bash
-docker compose -f docker-compose.test.yml up -d        # GreenMail: bot@/client@bridge.test
-venv/bin/python -m bridge.main config.test.yaml &      # мост против GreenMail
+docker compose -f docker-compose.test.yml up -d          # GreenMail: bot@/client@bridge.test
+venv/bin/python -m bridge.main config.test.yaml &
 venv/bin/python scripts/test_client.py --config scripts/test_client.yaml --handshake
 venv/bin/python scripts/test_client.py --config scripts/test_client.yaml --message "Привет!"
+venv/bin/python scripts/smoke_test_librechat.py config.yaml   # проверка API LibreChat
 ```
 
-## Smoke-тест LibreChat
+## Безопасность
 
-```bash
-venv/bin/python scripts/smoke_test_librechat.py config.yaml
-```
-
-## Каталоги
-
-- `bridge/` — код моста (config, crypto, state, imap_client, smtp_sender, librechat, bot, main)
-- `scripts/` — test_client.py (имитация приложения), smoke_test_librechat.py
-- `deploy/` — systemd-юнит
-- `app/` — Android-приложение
+- Приватные ключи PGP хранятся только на устройстве (приложение) или в
+  `data/gnupg` на сервере моста.
+- Пароли почты: в приложении — в DataStore устройства; на мосту — в
+  `config.yaml` (chmod 600, вне репозитория; `config.yaml` в `.gitignore`).
+- Тела писем всегда PGP-зашифрованы; тема содержит только служебный тег
+  (`E2E <tag>`), без содержимого.

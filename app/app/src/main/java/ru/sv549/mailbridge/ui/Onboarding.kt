@@ -2,6 +2,7 @@ package ru.sv549.mailbridge.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import ru.sv549.mailbridge.data.LcAccount
+import ru.sv549.mailbridge.data.MailProviders
 import ru.sv549.mailbridge.lc.LcClient
 import ru.sv549.mailbridge.lc.LcCredentials
 import ru.sv549.mailbridge.lc.LcVerifyResult
@@ -41,6 +44,7 @@ fun OnboardingScreen(repo: AppRepository) {
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
     var botAddress by remember { mutableStateOf("") }
+    var provider by remember { mutableStateOf(MailProviders.YANDEX) }
 
     var lcUrl by remember { mutableStateOf("https://sv549.ru") }
     var lcEmail by remember { mutableStateOf("") }
@@ -94,16 +98,29 @@ fun OnboardingScreen(repo: AppRepository) {
         Text("E2E Mail", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = tg.accent)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Чат через Яндекс.Почту,\nвсё содержимое — под PGP",
+            "Чат через почту (Яндекс или Mail.ru),\nвсё содержимое — под PGP",
             fontSize = 14.sp,
             color = tg.textSecondary,
         )
         Spacer(Modifier.height(24.dp))
 
+        Text("Почтовый провайдер", fontSize = 13.sp, color = tg.textSecondary)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MailProviders.all.forEach { p ->
+                FilterChip(
+                    selected = provider == p,
+                    onClick = { provider = p },
+                    label = { Text(p.label) },
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Почта (@yandex.ru)") },
+            label = { Text(if (provider == MailProviders.MAILRU) "Почта (@mail.ru)" else "Почта (@yandex.ru)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -111,7 +128,7 @@ fun OnboardingScreen(repo: AppRepository) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Пароль приложения Яндекса") },
+            label = { Text("Пароль приложения") },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -134,7 +151,9 @@ fun OnboardingScreen(repo: AppRepository) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Пароль приложения: Яндекс → Настройки → Безопасность → Пароли приложений",
+            "Пароль приложения создаётся в настройках безопасности почты "
+                + if (provider == MailProviders.MAILRU) "(Mail.ru → «Пароли приложений»)"
+                else "(Яндекс → Безопасность → Пароли приложений)",
             fontSize = 11.sp,
             color = tg.textSecondary,
         )
@@ -207,7 +226,7 @@ fun OnboardingScreen(repo: AppRepository) {
                                     )
                                 )
                             }
-                            repo.setupAccount(email, password, displayName, botAddress)
+                            repo.setupAccount(email, password, displayName, botAddress, provider.id)
                         } catch (e: Exception) {
                             error = "Ошибка: ${e.message}"
                         }

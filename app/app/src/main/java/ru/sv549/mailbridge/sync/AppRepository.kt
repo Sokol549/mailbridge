@@ -119,14 +119,18 @@ class AppRepository private constructor(context: Context) {
         } catch (_: Exception) { null }
     }
 
-    suspend fun setupAccount(email: String, password: String, displayName: String, botAddress: String?) {
+    suspend fun setupAccount(email: String, password: String, displayName: String,
+                             botAddress: String?, providerId: String = "yandex") {
+        val provider = ru.sv549.mailbridge.data.MailProviders.byId(providerId)
         val acc = Account(
             email = email.trim().lowercase(),
             password = password,
             displayName = displayName.ifBlank { email.substringBefore('@') },
             botAddress = botAddress?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
+            imapHost = provider.imap,
+            smtpHost = provider.smtp,
         )
-        settings.save(acc)
+        settings.save(acc, providerId)
         account = acc
         ensureSecretKey()
         if (acc.botAddress != null) {
@@ -346,6 +350,8 @@ class AppRepository private constructor(context: Context) {
             email = acc.email,
             password = acc.password,
             displayName = acc.displayName,
+            imapHost = acc.imapHost,
+            smtpHost = acc.smtpHost,
         )
     )
 
