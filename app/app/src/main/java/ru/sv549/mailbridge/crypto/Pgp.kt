@@ -55,7 +55,8 @@ object Pgp {
             val ring = PGPainless.readKeyRing().publicKeyRing(armored.toByteArray()) ?: return null
             val info = KeyRingInfo(ring)
             val fp: String = info.fingerprint.toString()
-            val email = userIdEmail(info.userIds)            ImportedKey(email, fp, armored.trim())
+            val email = userIdEmail(info.userIds)
+            ImportedKey(email, fp, armored.trim())
         } catch (_: Exception) {
             null
         }
