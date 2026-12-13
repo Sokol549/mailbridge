@@ -3,8 +3,10 @@ package ru.sv549.mailbridge.crypto
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.pgpainless.PGPainless
 import org.pgpainless.decryption_verification.ConsumerOptions
+import org.pgpainless.encryption_signing.EncryptionOptions
+import org.pgpainless.encryption_signing.ProducerOptions
 import org.pgpainless.key.protection.UnprotectedKeysProtector
-import org.pgpainless.key.util.ArmorUtils
+import org.pgpainless.util.ArmorUtils
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
@@ -17,7 +19,7 @@ object Pgp {
     data class ImportedKey(val email: String?, val fingerprint: String, val armored: String)
 
     fun generateKeyPair(displayName: String, email: String): PGPSecretKeyRing =
-        PGPainless.generateKeyRing().modernKeyRing("$displayName <$email>", null)
+        PGPainless.generateKeyRing().modernKeyRing("$displayName <$email>", null)!!
 
     fun exportPublicKey(secretKey: PGPSecretKeyRing): String =
         ArmorUtils.toArmoredString(PGPainless.extractCertificate(secretKey))
@@ -31,8 +33,9 @@ object Pgp {
     fun importPublicKey(armored: String): ImportedKey? {
         return try {
             val ring = PGPainless.readKeyRing().publicKeyRing(armored.toByteArray()) ?: return null
-            val fp = ring.fingerprint.toString()
-            val email = userIdEmail(ring.userIds.asSequence().toList())
+            val info = PGPainless.inspectKeyRing(ring)
+            val fp = info.fingerprint
+            val email = userIdEmail(info.userIds)
             ImportedKey(email, fp, armored.trim())
         } catch (_: Exception) {
             null
@@ -53,22 +56,22 @@ object Pgp {
         val out = ByteArrayOutputStream()
         val stream = PGPainless.encryptAndOrSign()
             .onOutputStream(out)
-            .toRecipients(recipient)
-        stream.use { it.write(plainText.toByteArray(Charsets.UTF_8)) }
+            .withOptions(ProducerOptions.encrypt(EncryptionOptions().addRecipient(recipient)))
+        stream.write(plainText.toByteArray(Charsets.UTF_8))
+        stream.close()
         return out.toString("UTF-8")
     }
 
     fun decrypt(secretKey: PGPSecretKeyRing, armored: String): String? {
         return try {
             val input = ByteArrayInputStream(armored.toByteArray(Charsets.UTF_8))
-            val stream = PGPainless.decryptAndOrVerify()
+            val out = ByteArrayOutputStream()
+            PGPainless.decryptAndOrVerify()
                 .onInputStream(input)
                 .withOptions(
                     ConsumerOptions().addDecryptionKey(secretKey, UnprotectedKeysProtector())
                 )
-            val out = ByteArrayOutputStream()
-            input.copyTo(stream)
-            stream.close()
+                .use { it.copyTo(out) }
             out.toString("UTF-8")
         } catch (_: Exception) {
             null
