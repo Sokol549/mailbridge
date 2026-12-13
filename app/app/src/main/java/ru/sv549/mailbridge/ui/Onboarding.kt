@@ -2,7 +2,6 @@ package ru.sv549.mailbridge.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import ru.sv549.mailbridge.data.LcAccount
+import ru.sv549.mailbridge.lc.LcClient
+import ru.sv549.mailbridge.lc.LcCredentials
+import ru.sv549.mailbridge.lc.LcVerifyResult
 import ru.sv549.mailbridge.sync.AppRepository
 
 @Composable
@@ -36,10 +41,47 @@ fun OnboardingScreen(repo: AppRepository) {
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
     var botAddress by remember { mutableStateOf("") }
+
+    var lcUrl by remember { mutableStateOf("https://sv549.ru") }
+    var lcEmail by remember { mutableStateOf("") }
+    var lcPass by remember { mutableStateOf("") }
+
+    var checking by remember { mutableStateOf(false) }
+    var lcStatus by remember { mutableStateOf<String?>(null) }
+    var lcOk by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val tg = tgColors()
+
+    fun checkLc() {
+        if (!lcUrl.contains("http")) {
+            lcStatus = "Укажи адрес сервера, например https://sv549.ru"
+            lcOk = false
+            return
+        }
+        if (!lcEmail.contains("@") || lcPass.isBlank()) {
+            lcStatus = "Введи логин и пароль LibreChat"
+            lcOk = false
+            return
+        }
+        checking = true
+        lcStatus = null
+        scope.launch {
+            val res = LcClient(LcCredentials(lcUrl, lcEmail, lcPass)).verifyLogin()
+            when (res) {
+                is LcVerifyResult.Ok -> {
+                    lcStatus = "✅ Вход в LibreChat выполнен"
+                    lcOk = true
+                }
+                is LcVerifyResult.Error -> {
+                    lcStatus = "⚠️ ${res.message}"
+                    lcOk = false
+                }
+            }
+            checking = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -52,16 +94,16 @@ fun OnboardingScreen(repo: AppRepository) {
         Text("E2E Mail", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = tg.accent)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Письма через Яндекс.Почту,\nвсё содержимое — под PGP",
+            "Чат через Яндекс.Почту,\nвсё содержимое — под PGP",
             fontSize = 14.sp,
             color = tg.textSecondary,
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Адрес (@yandex.ru)") },
+            label = { Text("Почта (@yandex.ru)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -69,7 +111,7 @@ fun OnboardingScreen(repo: AppRepository) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Пароль приложения") },
+            label = { Text("Пароль приложения Яндекса") },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -78,7 +120,7 @@ fun OnboardingScreen(repo: AppRepository) {
         OutlinedTextField(
             value = displayName,
             onValueChange = { displayName = it },
-            label = { Text("Как тебя показывать (имя)") },
+            label = { Text("Твоё имя в чатах") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -92,12 +134,55 @@ fun OnboardingScreen(repo: AppRepository) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Пароль приложения: Яндекс.Почта → Настройки → Безопасность → Пароли приложений",
+            "Пароль приложения: Яндекс → Настройки → Безопасность → Пароли приложений",
             fontSize = 11.sp,
             color = tg.textSecondary,
         )
-        Spacer(Modifier.height(24.dp))
 
+        Spacer(Modifier.height(20.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+        Text("LibreChat (для чата с ИИ)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = tg.text)
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = lcUrl,
+            onValueChange = { lcUrl = it },
+            label = { Text("Адрес сервера") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = lcEmail,
+            onValueChange = { lcEmail = it },
+            label = { Text("Логин LibreChat (email)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = lcPass,
+            onValueChange = { lcPass = it },
+            label = { Text("Пароль LibreChat") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { checkLc() },
+            enabled = !checking,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (checking) CircularProgressIndicator(Modifier.height(20.dp)) else Text("Проверить вход")
+        }
+        lcStatus?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, fontSize = 13.sp, color = if (lcOk) tg.accent else MaterialTheme.colorScheme.error)
+        }
+
+        Spacer(Modifier.height(24.dp))
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
@@ -106,12 +191,22 @@ fun OnboardingScreen(repo: AppRepository) {
         Button(
             onClick = {
                 if (!email.contains("@") || password.isBlank()) {
-                    error = "Введи адрес и пароль приложения"
+                    error = "Введи почту и пароль приложения"
                 } else {
                     error = null
                     busy = true
                     scope.launch {
                         try {
+                            val hasLc = lcEmail.contains("@") && lcPass.isNotBlank()
+                            if (hasLc) {
+                                repo.saveLcAccount(
+                                    LcAccount(
+                                        baseUrl = lcUrl.trim().trimEnd('/'),
+                                        email = lcEmail.trim(),
+                                        password = lcPass,
+                                    )
+                                )
+                            }
                             repo.setupAccount(email, password, displayName, botAddress)
                         } catch (e: Exception) {
                             error = "Ошибка: ${e.message}"

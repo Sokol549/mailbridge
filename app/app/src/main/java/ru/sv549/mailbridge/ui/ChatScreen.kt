@@ -45,6 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.sv549.mailbridge.sync.AppRepository
 
+/** Service messages (credentials payload) render as a friendly status line. */
+private fun displayText(text: String): String =
+    if (text.startsWith("LC-CONFIG ")) "⚙️ Настройка LibreChat отправлена" else text
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(repo: AppRepository, chatEmail: String, onBack: () -> Unit) {
@@ -119,7 +123,7 @@ fun ChatScreen(repo: AppRepository, chatEmail: String, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (msg.outgoing) Arrangement.End else Arrangement.Start,
                     ) {
-                        Bubble(msg.text, msg.time, msg.outgoing, msg.status, tg)
+                        Bubble(displayText(msg.text), msg.time, msg.outgoing, msg.status, tg)
                     }
                 }
             }

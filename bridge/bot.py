@@ -11,12 +11,15 @@ Rules that keep that working without loops:
 - everything else decryptable -> process (chat/commands), archive after.
 """
 
+import json
 import logging
 import re
 
+import yaml
+
 from .crypto import Crypto, CryptoError
 from .imap_client import IncomingMessage
-from .librechat import LibreChatError
+from .librechat import LibreChatClient, LibreChatError
 
 HANDSHAKE_SUBJECT = "E2E-KEY-EXCHANGE"
 TAG_RE = re.compile(r"^E2E(?:\s+(\S+))?", re.IGNORECASE)
@@ -35,11 +38,14 @@ log = logging.getLogger(__name__)
 
 
 class Bot:
-    def __init__(self, crypto: Crypto, state, lc_client, smtp, librechat_cfg, mail_cfg):
+    def __init__(self, crypto: Crypto, state, lc_client, smtp, librechat_cfg, mail_cfg,
+                 config_path=None):
         self.crypto = crypto
         self.state = state
         self.lc = lc_client
         self.smtp = smtp
+        self.librechat_cfg = librechat_cfg
+        self.config_path = config_path
         self.default_spec = librechat_cfg.default_spec
         self.mail_cfg = mail_cfg
         self.own_email = mail_cfg.email.lower()
@@ -105,6 +111,9 @@ class Bot:
             return True
 
         text = plaintext.strip()
+        if text.startswith("LC-CONFIG "):
+            self._cmd_lc_config(sender, tag, text, in_reply_to=message.message_id)
+            return True
         if text.startswith("/new"):
             self._cmd_new(sender, tag)
         elif text.startswith("/model"):
@@ -151,6 +160,56 @@ class Bot:
         self.smtp.send(to, HANDSHAKE_SUBJECT, body, in_reply_to=in_reply_to)
 
     # -- commands ------------------------------------------------------------
+    def _cmd_lc_config(self, sender, tag, text, in_reply_to=None):
+        """App sends new LibreChat credentials: verify, apply, persist."""
+        payload = text[len("LC-CONFIG "):].strip()
+        try:
+            data = json.loads(payload)
+            base = str(data["baseUrl"]).rstrip("/")
+            email = str(data["email"]).strip()
+            password = str(data["password"])
+        except Exception as exc:
+            self._reply_encrypted(sender, tag, f"⚠️ Неверный LC-CONFIG: {exc}", in_reply_to)
+            return
+        try:
+            probe = LibreChatClient(
+                base, email, password,
+                timezone=getattr(self.librechat_cfg, "timezone", "Europe/Moscow"),
+            )
+            probe.login()
+            specs = probe.get_specs()
+        except Exception as exc:
+            log.warning("LC-CONFIG rejected: %s", exc)
+            self._reply_encrypted(
+                sender, tag, f"⚠️ LibreChat не принял вход: {exc}", in_reply_to
+            )
+            return
+
+        cfg = self.librechat_cfg
+        cfg.base_url = base
+        cfg.email = email
+        cfg.password = password
+        self.lc = probe
+        if self.config_path:
+            try:
+                with open(self.config_path, "r", encoding="utf-8") as fh:
+                    raw = yaml.safe_load(fh) or {}
+                raw.setdefault("librechat", {})
+                raw["librechat"]["base_url"] = base
+                raw["librechat"]["email"] = email
+                raw["librechat"]["password"] = password
+                with open(self.config_path, "w", encoding="utf-8") as fh:
+                    yaml.safe_dump(raw, fh, allow_unicode=True, sort_keys=False)
+                log.info("config.yaml updated with new LibreChat credentials")
+            except Exception:
+                log.exception("failed to persist config.yaml")
+        self._reply_encrypted(
+            sender, tag,
+            f"✅ LibreChat подключен ({email}). Доступные модели: "
+            f"{', '.join(sorted(specs))}. Обычные сообщения теперь уходят модели.",
+            in_reply_to,
+        )
+
     def _cmd_new(self, sender, tag):
         self.state.set_thread(sender, tag, None, None, None)
         log.info("thread reset for %s tag=%s", sender, tag)

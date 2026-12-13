@@ -58,7 +58,7 @@ def main():
         bridge_cfg.bot_display_name,
         use_ssl=mail_cfg.smtp_ssl,
     )
-    bot = Bot(crypto, state, lc, smtp, librechat_cfg, mail_cfg)
+    bot = Bot(crypto, state, lc, smtp, librechat_cfg, mail_cfg, config_path=os.path.abspath(config_path))
 
     log.info(
         "bridge starting: mailbox=%s, librechat=%s, fingerprint=%s",

@@ -17,11 +17,20 @@ data class Account(
     val botAddress: String?,
 )
 
+data class LcAccount(
+    val baseUrl: String,
+    val email: String,
+    val password: String,
+)
+
 class Settings(private val context: Context) {
     private val kEmail = stringPreferencesKey("email")
     private val kPass = stringPreferencesKey("password")
     private val kName = stringPreferencesKey("display_name")
     private val kBot = stringPreferencesKey("bot_address")
+    private val kLcUrl = stringPreferencesKey("lc_base_url")
+    private val kLcEmail = stringPreferencesKey("lc_email")
+    private val kLcPass = stringPreferencesKey("lc_password")
 
     val accountFlow: Flow<Account?> = context.dataStore.data.map { p ->
         val email = p[kEmail] ?: return@map null
@@ -33,7 +42,18 @@ class Settings(private val context: Context) {
         )
     }
 
+    val lcAccountFlow: Flow<LcAccount?> = context.dataStore.data.map { p ->
+        val url = p[kLcUrl] ?: return@map null
+        LcAccount(
+            baseUrl = url,
+            email = p[kLcEmail] ?: "",
+            password = p[kLcPass] ?: "",
+        )
+    }
+
     suspend fun account(): Account? = accountFlow.first()
+
+    suspend fun lcAccount(): LcAccount? = lcAccountFlow.first()
 
     suspend fun save(a: Account) {
         context.dataStore.edit { p ->
@@ -41,6 +61,14 @@ class Settings(private val context: Context) {
             p[kPass] = a.password
             p[kName] = a.displayName
             p[kBot] = a.botAddress ?: ""
+        }
+    }
+
+    suspend fun saveLc(a: LcAccount) {
+        context.dataStore.edit { p ->
+            p[kLcUrl] = a.baseUrl
+            p[kLcEmail] = a.email
+            p[kLcPass] = a.password
         }
     }
 }

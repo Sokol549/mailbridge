@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.sv549.mailbridge.R
 import ru.sv549.mailbridge.data.Account
+import ru.sv549.mailbridge.data.LcAccount
 import ru.sv549.mailbridge.data.ChatRow
 import ru.sv549.mailbridge.data.Contact
 import ru.sv549.mailbridge.data.Db
@@ -130,11 +131,29 @@ class AppRepository private constructor(context: Context) {
         ensureSecretKey()
         if (acc.botAddress != null) {
             ensureContact(acc.botAddress, name = "🤖 LibreChat", isBot = true)
+            // queue LibreChat credentials as a pending encrypted message:
+            // it will be sent automatically once the bridge key arrives
+            val lc = settings.lcAccount()
+            if (lc != null && lc.email.isNotBlank() && lc.password.isNotBlank()) {
+                val cfgText = "LC-CONFIG " + org.json.JSONObject().apply {
+                    put("baseUrl", lc.baseUrl)
+                    put("email", lc.email)
+                    put("password", lc.password)
+                }.toString()
+                db.insertMessage(
+                    acc.botAddress, outgoing = true, text = cfgText,
+                    time = System.currentTimeMillis(), status = 0
+                )
+            }
             sendHandshake(acc.botAddress)
         }
         _onboarded.value = true
         refreshChats()
         scope.launch { syncLoop() }
+    }
+
+    suspend fun saveLcAccount(a: LcAccount) {
+        settings.saveLc(a)
     }
 
     // -- chats --------------------------------------------------------------------
