@@ -105,6 +105,16 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mailbridge.db", null, 1)
         writableDatabase.execSQL("UPDATE contacts SET replied=1 WHERE email=?", arrayOf(email))
     }
 
+    fun listContacts(): List<Contact> {
+        val out = mutableListOf<Contact>()
+        readableDatabase.rawQuery(
+            "SELECT email,name,fingerprint,pubkey,replied,is_bot FROM contacts", null
+        ).use { cur ->
+            while (cur.moveToNext()) out += contactRow(cur)
+        }
+        return out
+    }
+
     fun addUnread(chat: String) {
         writableDatabase.execSQL("UPDATE contacts SET unread=unread+1 WHERE email=?", arrayOf(chat))
     }

@@ -9,9 +9,9 @@ import org.pgpainless.encryption_signing.EncryptionOptions
 import org.pgpainless.encryption_signing.ProducerOptions
 import org.pgpainless.key.info.KeyRingInfo
 import org.pgpainless.key.protection.UnprotectedKeysProtector
+import org.pgpainless.key.util.KeyRingUtils
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 
 /**
  * Thin wrapper over PGPainless 1.6.7: own keypair, encrypt/decrypt, contact keys.
@@ -25,8 +25,7 @@ object Pgp {
         PGPainless.generateKeyRing().modernKeyRing("$displayName <$email>", null)
 
     fun extractCertificate(secretKey: PGPSecretKeyRing): PGPPublicKeyRing =
-        KeyRingInfo(secretKey).getViableRecipientKeyRing()
-            ?: secretKey.publicKeyRing
+        KeyRingUtils.publicKeyRingFrom(secretKey)
 
     fun exportPublicKey(secretKey: PGPSecretKeyRing): String =
         armorToString(extractCertificate(secretKey))
@@ -56,8 +55,7 @@ object Pgp {
             val ring = PGPainless.readKeyRing().publicKeyRing(armored.toByteArray()) ?: return null
             val info = KeyRingInfo(ring)
             val fp: String = info.fingerprint.toString()
-            val email = userIdEmail(info.userIds)
-            ImportedKey(email, fp, armored.trim())
+            val email = userIdEmail(info.userIds)            ImportedKey(email, fp, armored.trim())
         } catch (_: Exception) {
             null
         }
