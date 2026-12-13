@@ -1,6 +1,6 @@
 # Пример конфига моста. Скопируй в config.yaml, заполни секреты и chmod 600 config.yaml
 librechat:
-  base_url: https://sv549.ru
+  base_url: https://chat.example.com
   email: you@example.ru          # твой аккаунт LibreChat
   password: "CHANGE_ME"
   default_spec: gpt-6.2-sol      # имя modelSpec по умолчанию

@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.sync
+package io.github.sokol549.mailbridge.sync
 
 import android.app.Service
 import android.content.Intent
@@ -14,7 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import ru.sv549.mailbridge.R
+import io.github.sokol549.mailbridge.R
 
 private const val TAG = "SyncService"
 

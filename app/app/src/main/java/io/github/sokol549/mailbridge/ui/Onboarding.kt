@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.ui
+package io.github.sokol549.mailbridge.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,12 +31,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import ru.sv549.mailbridge.data.LcAccount
-import ru.sv549.mailbridge.data.MailProviders
-import ru.sv549.mailbridge.lc.LcClient
-import ru.sv549.mailbridge.lc.LcCredentials
-import ru.sv549.mailbridge.lc.LcVerifyResult
-import ru.sv549.mailbridge.sync.AppRepository
+import io.github.sokol549.mailbridge.data.LcAccount
+import io.github.sokol549.mailbridge.data.MailProviders
+import io.github.sokol549.mailbridge.lc.LcClient
+import io.github.sokol549.mailbridge.lc.LcCredentials
+import io.github.sokol549.mailbridge.lc.LcVerifyResult
+import io.github.sokol549.mailbridge.sync.AppRepository
 
 @Composable
 fun OnboardingScreen(repo: AppRepository) {
@@ -46,7 +46,7 @@ fun OnboardingScreen(repo: AppRepository) {
     var botAddress by remember { mutableStateOf("") }
     var provider by remember { mutableStateOf(MailProviders.YANDEX) }
 
-    var lcUrl by remember { mutableStateOf("https://sv549.ru") }
+    var lcUrl by remember { mutableStateOf("") }
     var lcEmail by remember { mutableStateOf("") }
     var lcPass by remember { mutableStateOf("") }
 
@@ -60,7 +60,7 @@ fun OnboardingScreen(repo: AppRepository) {
 
     fun checkLc() {
         if (!lcUrl.contains("http")) {
-            lcStatus = "Укажи адрес сервера, например https://sv549.ru"
+            lcStatus = "Укажи адрес сервера, например https://chat.example.com"
             lcOk = false
             return
         }

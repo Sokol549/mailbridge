@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.data
+package io.github.sokol549.mailbridge.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit

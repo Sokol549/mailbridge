@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "ru.sv549.mailbridge"
+    namespace = "io.github.sokol549.mailbridge"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "ru.sv549.mailbridge"
+        applicationId = "io.github.sokol549.mailbridge"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

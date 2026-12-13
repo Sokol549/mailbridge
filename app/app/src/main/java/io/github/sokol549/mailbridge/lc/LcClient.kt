@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.lc
+package io.github.sokol549.mailbridge.lc
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers

@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.sync
+package io.github.sokol549.mailbridge.sync
 
 import android.content.Context
 import androidx.work.CoroutineWorker

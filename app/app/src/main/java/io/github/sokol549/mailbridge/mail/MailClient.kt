@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.mail
+package io.github.sokol549.mailbridge.mail
 
 import android.util.Log
 import jakarta.mail.Authenticator

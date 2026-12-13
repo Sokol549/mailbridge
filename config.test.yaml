@@ -1,6 +1,6 @@
 # Конфиг моста для тестов против GreenMail (docker-compose.test.yml)
 librechat:
-  base_url: https://sv549.ru
+  base_url: https://chat.example.com
   email: CHANGE_ME@example.ru
   password: "CHANGE_ME"
   default_spec: gpt-6.2-sol

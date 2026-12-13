@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.sync
+package io.github.sokol549.mailbridge.sync
 
 import android.content.Context
 import android.os.Build
@@ -14,17 +14,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import ru.sv549.mailbridge.R
-import ru.sv549.mailbridge.data.Account
-import ru.sv549.mailbridge.data.LcAccount
-import ru.sv549.mailbridge.data.ChatRow
-import ru.sv549.mailbridge.data.Contact
-import ru.sv549.mailbridge.data.Db
-import ru.sv549.mailbridge.data.Msg
-import ru.sv549.mailbridge.data.Settings
-import ru.sv549.mailbridge.crypto.Pgp
-import ru.sv549.mailbridge.mail.MailAccount
-import ru.sv549.mailbridge.mail.MailClient
+import io.github.sokol549.mailbridge.R
+import io.github.sokol549.mailbridge.data.Account
+import io.github.sokol549.mailbridge.data.LcAccount
+import io.github.sokol549.mailbridge.data.ChatRow
+import io.github.sokol549.mailbridge.data.Contact
+import io.github.sokol549.mailbridge.data.Db
+import io.github.sokol549.mailbridge.data.Msg
+import io.github.sokol549.mailbridge.data.Settings
+import io.github.sokol549.mailbridge.crypto.Pgp
+import io.github.sokol549.mailbridge.mail.MailAccount
+import io.github.sokol549.mailbridge.mail.MailClient
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import java.io.File
 
@@ -121,7 +121,7 @@ class AppRepository private constructor(context: Context) {
 
     suspend fun setupAccount(email: String, password: String, displayName: String,
                              botAddress: String?, providerId: String = "yandex") {
-        val provider = ru.sv549.mailbridge.data.MailProviders.byId(providerId)
+        val provider = io.github.sokol549.mailbridge.data.MailProviders.byId(providerId)
         val acc = Account(
             email = email.trim().lowercase(),
             password = password,
@@ -284,7 +284,7 @@ class AppRepository private constructor(context: Context) {
         }
     }
 
-    private suspend fun handleHandshake(m: ru.sv549.mailbridge.mail.MailMsg) {
+    private suspend fun handleHandshake(m: io.github.sokol549.mailbridge.mail.MailMsg) {
         val block = Pgp.extractPublicKeyBlock(m.body) ?: run {
             Log.w(TAG, "handshake from ${m.from} without key block")
             return
@@ -307,7 +307,7 @@ class AppRepository private constructor(context: Context) {
         if (!nowReplied) sendHandshake(m.from)
     }
 
-    private suspend fun handleEncrypted(m: ru.sv549.mailbridge.mail.MailMsg): Boolean {
+    private suspend fun handleEncrypted(m: io.github.sokol549.mailbridge.mail.MailMsg): Boolean {
         val contact = db.getContact(m.from)
         val sk = secretKey
         if (contact?.pubkey == null || sk == null) {

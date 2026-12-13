@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.ui
+package io.github.sokol549.mailbridge.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

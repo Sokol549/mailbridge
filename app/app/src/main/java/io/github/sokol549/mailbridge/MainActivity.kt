@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge
+package io.github.sokol549.mailbridge
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -18,13 +18,13 @@ import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import ru.sv549.mailbridge.sync.AppRepository
-import ru.sv549.mailbridge.sync.SyncService
-import ru.sv549.mailbridge.sync.SyncWorker
-import ru.sv549.mailbridge.ui.ChatListScreen
-import ru.sv549.mailbridge.ui.ChatScreen
-import ru.sv549.mailbridge.ui.MailBridgeTheme
-import ru.sv549.mailbridge.ui.OnboardingScreen
+import io.github.sokol549.mailbridge.sync.AppRepository
+import io.github.sokol549.mailbridge.sync.SyncService
+import io.github.sokol549.mailbridge.sync.SyncWorker
+import io.github.sokol549.mailbridge.ui.ChatListScreen
+import io.github.sokol549.mailbridge.ui.ChatScreen
+import io.github.sokol549.mailbridge.ui.MailBridgeTheme
+import io.github.sokol549.mailbridge.ui.OnboardingScreen
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {

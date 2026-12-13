@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.ui
+package io.github.sokol549.mailbridge.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,8 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ru.sv549.mailbridge.data.ChatRow
-import ru.sv549.mailbridge.sync.AppRepository
+import io.github.sokol549.mailbridge.data.ChatRow
+import io.github.sokol549.mailbridge.sync.AppRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

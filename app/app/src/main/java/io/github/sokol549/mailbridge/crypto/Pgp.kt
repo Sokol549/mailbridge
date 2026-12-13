@@ -1,4 +1,4 @@
-package ru.sv549.mailbridge.crypto
+package io.github.sokol549.mailbridge.crypto
 
 import org.bouncycastle.bcpg.ArmoredOutputStream
 import org.bouncycastle.openpgp.PGPPublicKeyRing
