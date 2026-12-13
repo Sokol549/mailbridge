@@ -36,8 +36,13 @@ data class MailAccount(
     val smtpPort: Int = 465,
 )
 
-/** Jakarta Mail client: fetch unseen E2E mails over IMAP, send over SMTP. */
+/** Jakarta Mail client: fetch unseen E2E mails over IMAP (archiving them to
+ *  a dedicated folder so the general inbox stays clean), send over SMTP. */
 class MailClient(private val acct: MailAccount) {
+
+    private companion object {
+        const val ARCHIVE_FOLDER = "E2E"
+    }
 
     private fun imapProps(): Properties = Properties().apply {
         put("mail.store.protocol", "imap")
@@ -74,10 +79,11 @@ class MailClient(private val acct: MailAccount) {
             inbox.open(Folder.READ_WRITE)
             try {
                 val unseen = inbox.search(FlagTerm(Flags(Flags.Flag.SEEN), false))
+                val toArchive = mutableListOf<Message>()
                 for (m in unseen) {
                     try {
                         val subj = decodeSubject(m)
-                        if (!subj.uppercase().startsWith("E2E")) continue
+                        if (!subj.uppercase().replaceFirst("RE:", "").trim().startsWith("E2E")) continue
                         val from = (m.from?.firstOrNull() as? InternetAddress)?.address
                             ?: continue
                         val body = bodyText(m) ?: ""
@@ -90,10 +96,12 @@ class MailClient(private val acct: MailAccount) {
                             date = date,
                         )
                         m.setFlag(Flags.Flag.SEEN, true)
+                        toArchive += m
                     } catch (e: Exception) {
                         Log.w(TAG, "parse message failed", e)
                     }
                 }
+                if (toArchive.isNotEmpty()) archive(store, inbox, toArchive)
             } finally {
                 inbox.close(false)
             }
@@ -101,6 +109,23 @@ class MailClient(private val acct: MailAccount) {
             store.close()
         }
         return out
+    }
+
+    /** Move processed E2E messages out of INBOX into the E2E folder. */
+    private fun archive(store: jakarta.mail.Store, inbox: Folder, msgs: List<Message>) {
+        try {
+            val dest = store.getFolder(ARCHIVE_FOLDER)
+            if (!dest.exists()) dest.create(Folder.HOLDS_MESSAGES)
+            dest.open(Folder.READ_WRITE)
+            try {
+                (inbox as org.eclipse.angus.mail.imap.IMAPFolder)
+                    .moveMessages(msgs.toTypedArray(), dest as org.eclipse.angus.mail.imap.IMAPFolder)
+            } finally {
+                dest.close(false)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "archive move failed: ${e.message}")
+        }
     }
 
     private fun decodeSubject(m: Message): String = try {

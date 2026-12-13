@@ -71,7 +71,9 @@ def main():
         try:
             imap.idle(mail_cfg.idle_timeout)
             for message in imap.fetch_unseen():
-                bot.handle_incoming(message)
+                consumed = bot.handle_incoming(message)
+                if consumed:
+                    imap.move_to_archive([message.uid])
         except KeyboardInterrupt:
             log.info("shutting down")
             imap.close()

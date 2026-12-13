@@ -1,4 +1,15 @@
-"""Message handling: handshake, commands, LibreChat round-trip."""
+"""Message handling: handshake, commands, LibreChat round-trip.
+
+Single-account mode: the phone app and the bridge may share one mailbox.
+Rules that keep that working without loops:
+- handshake from self whose key IS the bridge's own key -> it's our own reply,
+  leave it in INBOX for the phone to read (not consumed);
+- handshake from self with a DIFFERENT key -> the phone re-paired (reinstall),
+  update the contact and answer with our key;
+- any other mail from self that cannot be decrypted with the bridge key ->
+  it's a bridge reply aimed at the phone, leave it (not consumed);
+- everything else decryptable -> process (chat/commands), archive after.
+"""
 
 import logging
 import re
@@ -17,7 +28,7 @@ HELP_TEXT = (
     "/model — список доступных моделей\n"
     "/model <имя> — переключить модель для этого чата\n"
     "/help — эта справка\n\n"
-    "Любой другой текст отправляется модели, ответ придёт отдельным письмом."
+    "Любой другой текст отправляется модели, ответ придёт в чат."
 )
 
 log = logging.getLogger(__name__)
@@ -31,47 +42,57 @@ class Bot:
         self.smtp = smtp
         self.default_spec = librechat_cfg.default_spec
         self.mail_cfg = mail_cfg
+        self.own_email = mail_cfg.email.lower()
 
     # -- entry point -------------------------------------------------------
-    def handle_incoming(self, message: IncomingMessage):
+    def handle_incoming(self, message: IncomingMessage) -> bool:
+        """Process one message. Returns True if consumed (archive it)."""
         if self.state.is_seen(message.message_id):
             log.debug("duplicate message %s, skipping", message.message_id)
-            return
+            return True
         try:
-            self._process(message)
+            return self._process(message)
         except Exception:
             log.exception("failed to process message %s from %s",
                           message.message_id, message.sender)
+            return False
         finally:
             self.state.mark_seen(message.message_id)
 
-    def _process(self, message: IncomingMessage):
+    def _is_self(self, sender: str) -> bool:
+        return sender.lower() == self.own_email
+
+    def _process(self, message: IncomingMessage) -> bool:
         subject = message.subject.strip()
         sender = message.sender
+        is_self = self._is_self(sender)
 
         if subject.upper().replace("RE: ", "").startswith(HANDSHAKE_SUBJECT):
-            self._handle_handshake(message)
-            return
+            return self._handle_handshake(message, is_self)
 
         if self.mail_cfg.allowed_senders and sender not in self.mail_cfg.allowed_senders:
             log.warning("sender %s is not in allowlist, ignoring", sender)
-            return
+            return True
 
         m = TAG_RE.match(subject)
         if not m:
             log.info("ignoring non-E2E mail from %s (subject: %.40s)", sender, subject)
-            return
+            return True
         tag = (m.group(1) if m and m.group(1) else DEFAULT_TAG).lower()
 
         plaintext = self.crypto.decrypt(message.body)
         if plaintext is None:
+            if is_self:
+                # our own reply, encrypted for the phone client — leave it
+                log.debug("self mail not decryptable, leaving for client")
+                return False
             self._reply_plaintext(
                 sender,
                 "Не удалось расшифровать твоё письмо. Отправь handshake-письмо "
                 f"с темой {HANDSHAKE_SUBJECT} и своим открытым PGP-ключом в тексте.",
                 in_reply_to=message.message_id,
             )
-            return
+            return True
 
         fingerprint = self.state.get_contact_fingerprint(sender)
         if fingerprint is None:
@@ -81,7 +102,7 @@ class Bot:
                 f"{HANDSHAKE_SUBJECT} и своим открытым PGP-ключом в тексте.",
                 in_reply_to=message.message_id,
             )
-            return
+            return True
 
         text = plaintext.strip()
         if text.startswith("/new"):
@@ -92,25 +113,42 @@ class Bot:
             self._reply_encrypted(sender, tag, HELP_TEXT, in_reply_to=message.message_id)
         else:
             self._cmd_chat(sender, tag, text, in_reply_to=message.message_id)
+        return True
 
     # -- handshake -----------------------------------------------------------
-    def _handle_handshake(self, message: IncomingMessage):
+    def _handle_handshake(self, message: IncomingMessage, is_self: bool) -> bool:
         key_block = self.crypto.extract_public_key_block(message.body)
         if not key_block:
             log.warning("handshake from %s without a public key block", message.sender)
-            return
+            return not is_self
         imported = self.crypto.import_public_key(key_block)
         if not imported:
             log.warning("could not import key from %s", message.sender)
-            return
+            return not is_self
         email, fp = imported
-        # Trust the address the handshake mail actually came from.
-        self.state.upsert_contact(message.sender, fp)
-        log.info("handshake: stored key for %s (%s…)", message.sender, fp[:16])
 
+        if is_self and fp == self.crypto.fingerprint:
+            # This is our own handshake reply sitting in INBOX: the phone
+            # client needs to read it — leave it alone.
+            log.debug("own handshake reply detected, leaving for client")
+            return False
+
+        # Trust the address the handshake mail actually came from.
+        old_fp = self.state.get_contact_fingerprint(message.sender)
+        self.state.upsert_contact(message.sender, fp)
+        if old_fp and old_fp != fp:
+            log.info("handshake: key for %s rotated (%s… -> %s…)",
+                     message.sender, old_fp[:16], fp[:16])
+        else:
+            log.info("handshake: stored key for %s (%s…)", message.sender, fp[:16])
+
+        self._send_own_key(message.sender, in_reply_to=message.message_id)
+        return True
+
+    def _send_own_key(self, to: str, in_reply_to=None):
         own_key = self.crypto.export_own_public_key()
-        body = f"OK\nFingerprint: {fp}\n\n{own_key}\n"
-        self.smtp.send(message.sender, HANDSHAKE_SUBJECT, body, in_reply_to=message.message_id)
+        body = f"OK\nFingerprint: {self.crypto.fingerprint}\n\n{own_key}\n"
+        self.smtp.send(to, HANDSHAKE_SUBJECT, body, in_reply_to=in_reply_to)
 
     # -- commands ------------------------------------------------------------
     def _cmd_new(self, sender, tag):

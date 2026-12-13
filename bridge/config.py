@@ -26,6 +26,7 @@ class MailConfig:
     smtp_port: int = 465
     smtp_ssl: bool = True
     idle_timeout: int = 25
+    archive_folder: str = "E2E"
     allowed_senders: list = field(default_factory=list)
 
 
@@ -67,6 +68,7 @@ def load_config(path: str):
         smtp_port=int(mail.get("smtp_port", 465)),
         smtp_ssl=bool(mail.get("smtp_ssl", True)),
         idle_timeout=int(mail.get("idle_timeout", 25)),
+        archive_folder=mail.get("archive_folder", "E2E"),
         allowed_senders=[a.lower() for a in mail.get("allowed_senders", [])],
     )
     bridge_cfg = BridgeConfig(

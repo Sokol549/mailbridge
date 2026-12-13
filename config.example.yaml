@@ -16,6 +16,7 @@ mail:
   smtp_port: 465
   smtp_ssl: true
   idle_timeout: 25               # сек между проверками IMAP IDLE
+  archive_folder: E2E            # обработанные E2E-письма переносятся сюда
   allowed_senders: []            # пусто = все; или ["friend@yandex.ru"]
 
 bridge:

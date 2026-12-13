@@ -1,20 +1,24 @@
-"""IMAP access via imapclient: IDLE wait, fetch unseen messages."""
+"""IMAP access via imapclient: IDLE wait, fetch unseen E2E messages, archive them."""
 
 import email as email_lib
 import logging
+import re
 import time
-from email.header import decode_header, make_header
+from email.header import decode_header
 from email.utils import parseaddr
 
 from imapclient import IMAPClient
 
 log = logging.getLogger(__name__)
 
+E2E_SUBJECT_RE = re.compile(r"^\s*(RE:\s*)*E2E", re.IGNORECASE)
+
 
 class IncomingMessage:
-    __slots__ = ("message_id", "sender", "subject", "body")
+    __slots__ = ("uid", "message_id", "sender", "subject", "body")
 
-    def __init__(self, message_id, sender, subject, body):
+    def __init__(self, uid, message_id, sender, subject, body):
+        self.uid = uid
         self.message_id = message_id
         self.sender = sender
         self.subject = subject
@@ -25,9 +29,14 @@ def _decode_subject(raw):
     if raw is None:
         return ""
     try:
-        return str(make_header(decode_header(raw)))
+        return str(make_header_safe(decode_header(raw)))
     except Exception:
         return str(raw)
+
+
+def make_header_safe(decoded):
+    from email.header import make_header
+    return make_header(decoded)
 
 
 def _extract_text_part(msg):
@@ -54,20 +63,35 @@ def _extract_text_part(msg):
 
 
 class MailClient:
-    def __init__(self, host, port, email, password, use_ssl=True):
+    def __init__(self, host, port, email, password, use_ssl=True, archive_folder="E2E"):
         self.host = host
         self.port = port
         self.email = email
         self.password = password
         self.use_ssl = use_ssl
+        self.archive_folder = archive_folder
         self._conn = None
         self._idle_supported = True
 
     def connect(self):
         self._conn = IMAPClient(self.host, port=self.port, ssl=self.use_ssl)
         self._conn.login(self.email, self.password)
+        self._ensure_archive_folder()
         self._conn.select_folder("INBOX")
-        log.info("connected to IMAP %s:%s", self.host, self.port)
+        log.info("connected to IMAP %s:%s (archive: %s)", self.host, self.port,
+                 self.archive_folder)
+
+    def _ensure_archive_folder(self):
+        """Create the archive folder if it does not exist yet."""
+        if not self.archive_folder:
+            return
+        try:
+            names = [f[2] for f in self._conn.list_folders()]
+            if self.archive_folder not in names:
+                self._conn.create_folder(self.archive_folder)
+                log.info("created archive folder %s", self.archive_folder)
+        except Exception:
+            log.exception("could not ensure archive folder %s", self.archive_folder)
 
     def _ensure_connected(self):
         if self._conn is None:
@@ -95,7 +119,11 @@ class MailClient:
             self._conn = None
 
     def fetch_unseen(self):
-        """Fetch all unseen messages (marks them seen). Returns [IncomingMessage]."""
+        """Fetch unseen E2E* messages from INBOX (marks them seen).
+
+        Non-E2E mail is left completely untouched (stays unseen in INBOX).
+        Returns [(uid, IncomingMessage)].
+        """
         self._ensure_connected()
         uids = self._conn.search(["UNSEEN"])
         if not uids:
@@ -107,15 +135,30 @@ class MailClient:
                 continue
             try:
                 msg = email_lib.message_from_bytes(raw)
+                subject = _decode_subject(msg.get("Subject"))
+                if not E2E_SUBJECT_RE.match(subject):
+                    continue  # ordinary mail: leave unseen and untouched
                 message_id = (msg.get("Message-ID") or f"uid-{uid}").strip()
                 sender = parseaddr(msg.get("From"))[1].lower()
-                subject = _decode_subject(msg.get("Subject"))
                 body = _extract_text_part(msg)
             except Exception:
                 log.exception("failed to parse message uid=%s", uid)
                 continue
-            results.append(IncomingMessage(message_id, sender, subject, body))
+            results.append(IncomingMessage(uid, message_id, sender, subject, body))
         return results
+
+    def move_to_archive(self, uids):
+        """Copy messages to the archive folder and remove them from INBOX."""
+        if not uids or not self.archive_folder:
+            return
+        try:
+            self._ensure_archive_folder()
+            self._conn.copy(uids, self.archive_folder)
+            self._conn.add_flags(uids, [b"\\Deleted"])
+            self._conn.expunge()
+            log.debug("archived %d message(s) to %s", len(uids), self.archive_folder)
+        except Exception:
+            log.exception("archive move failed for uids=%s", uids)
 
     def close(self):
         if self._conn:
