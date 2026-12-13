@@ -1,0 +1,17 @@
+[Unit]
+Description=LibreChat mail bridge (PGP over Yandex.Mail)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dev
+WorkingDirectory=/srv/projects/mailbridge
+ExecStart=/srv/projects/mailbridge/venv/bin/python -m bridge.main /srv/projects/mailbridge/config.yaml
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

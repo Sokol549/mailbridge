@@ -1,0 +1,24 @@
+# Конфиг моста для тестов против GreenMail (docker-compose.test.yml)
+librechat:
+  base_url: https://sv549.ru
+  email: CHANGE_ME@example.ru
+  password: "CHANGE_ME"
+  default_spec: gpt-6.2-sol
+  timezone: Europe/Moscow
+
+mail:
+  email: bot@bridge.test
+  password: botpass
+  imap_host: 127.0.0.1
+  imap_port: 3143
+  imap_ssl: false
+  smtp_host: 127.0.0.1
+  smtp_port: 3025
+  smtp_ssl: false
+  idle_timeout: 3
+  allowed_senders: []
+
+bridge:
+  data_dir: ./data-test
+  bot_display_name: "LibreChat Bot"
+  request_timeout: 120

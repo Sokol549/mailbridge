@@ -1,0 +1,24 @@
+# Пример конфига моста. Скопируй в config.yaml, заполни секреты и chmod 600 config.yaml
+librechat:
+  base_url: https://sv549.ru
+  email: you@example.ru          # твой аккаунт LibreChat
+  password: "CHANGE_ME"
+  default_spec: gpt-6.2-sol      # имя modelSpec по умолчанию
+  timezone: Europe/Moscow
+
+mail:
+  email: lc.bot@example.yandex.ru    # аккаунт бота (Яндекс)
+  password: "yandex-app-password"    # пароль приложения (не обычный!)
+  imap_host: imap.yandex.ru
+  imap_port: 993
+  imap_ssl: true
+  smtp_host: smtp.yandex.ru
+  smtp_port: 465
+  smtp_ssl: true
+  idle_timeout: 25               # сек между проверками IMAP IDLE
+  allowed_senders: []            # пусто = все; или ["friend@yandex.ru"]
+
+bridge:
+  data_dir: ./data               # тут будут gnupg + state.db
+  bot_display_name: "LibreChat Bot"
+  request_timeout: 300           # сек ждать ответ модели

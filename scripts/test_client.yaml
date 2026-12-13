@@ -1,0 +1,13 @@
+# Конфиг тестового клиента (имитация Android-приложения)
+bridge:
+  address: bot@bridge.test
+
+mail:
+  email: client@bridge.test
+  password: clientpass
+  imap_host: 127.0.0.1
+  imap_port: 3143
+  imap_ssl: false
+  smtp_host: 127.0.0.1
+  smtp_port: 3025
+  smtp_ssl: false
