@@ -138,4 +138,36 @@ class MailClient(private val acct: MailAccount) {
         }
         Transport.send(msg)
     }
+
+    /**
+     * IMAP IDLE: block up to [timeoutSeconds] waiting for a server push event
+     * (new mail). Returns when the server sends an event or the timeout expires.
+     */
+    fun idleWait(timeoutSeconds: Int): Boolean {
+        val session = Session.getInstance(imapProps(), auth())
+        val store = session.getStore("imap")
+        store.connect(acct.email, acct.password)
+        var woke = false
+        try {
+            val inbox = store.getFolder("INBOX") as com.sun.mail.imap.IMAPFolder
+            inbox.open(Folder.READ_ONLY)
+            val t = Thread {
+                try { inbox.idle(); woke = true } catch (_: Exception) { }
+            }
+            t.isDaemon = true
+            t.start()
+            t.join(timeoutSeconds * 1000L)
+            if (t.isAlive) {
+                // closing the store interrupts a hanging idle()
+                try { store.close() } catch (_: Exception) { }
+                t.join(3000)
+            } else {
+                try { store.close() } catch (_: Exception) { }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "idle wait failed: ${e.message}")
+            try { store.close() } catch (_: Exception) { }
+        }
+        return woke
+    }
 }

@@ -1,7 +1,10 @@
 package ru.sv549.mailbridge.sync
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ru.sv549.mailbridge.R
 import ru.sv549.mailbridge.data.Account
 import ru.sv549.mailbridge.data.ChatRow
 import ru.sv549.mailbridge.data.Contact
@@ -299,6 +303,7 @@ class AppRepository private constructor(context: Context) {
         } else {
             db.addUnread(m.from)
         }
+        notifyIncoming(m.from, contact.name, plain.trim())
         return true
     }
 
@@ -324,4 +329,30 @@ class AppRepository private constructor(context: Context) {
             displayName = acc.displayName,
         )
     )
+
+    // -- for the foreground service -------------------------------------------
+    fun currentAccount(): Account? = account
+
+    suspend fun idleWait(seconds: Int): Boolean {
+        val acc = account ?: return false
+        return mailClient(acc).idleWait(seconds)
+    }
+
+    private fun notifyIncoming(chatEmail: String, name: String, text: String) {
+        if (_openChat.value == chatEmail) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            appContext.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        NotificationChannels.ensure(appContext)
+        val n = NotificationCompat.Builder(appContext, NotificationChannels.MESSAGES)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(name)
+            .setContentText(text.take(120).replace("\n", " "))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(appContext).notify(chatEmail.hashCode(), n)
+        } catch (_: SecurityException) { }
+    }
 }
