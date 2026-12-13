@@ -216,25 +216,27 @@ class AppRepository private constructor(context: Context) {
     }
 
     // -- receiving --------------------------------------------------------------------
-    suspend fun syncOnce() = syncMutex.withLock {
-        val acc = account ?: return
-        _syncing.value = true
-        try {
-            val incoming = mailClient(acc).fetchE2E()
-            var changed = false
-            for (m in incoming) {
-                val subject = m.subject.uppercase().replaceFirst("RE:", "").trim()
-                if (subject.startsWith("E2E-KEY-EXCHANGE")) {
-                    handleHandshake(m); changed = true
-                } else {
-                    changed = handleEncrypted(m) || changed
+    suspend fun syncOnce() {
+        syncMutex.withLock {
+            val acc = account ?: return
+            _syncing.value = true
+            try {
+                val incoming = mailClient(acc).fetchE2E()
+                var changed = false
+                for (m in incoming) {
+                    val subject = m.subject.uppercase().replaceFirst("RE:", "").trim()
+                    if (subject.startsWith("E2E-KEY-EXCHANGE")) {
+                        handleHandshake(m); changed = true
+                    } else {
+                        changed = handleEncrypted(m) || changed
+                    }
                 }
+                flushPending(acc)
+                refreshChats()
+                _openChat.value?.let { loadMessages(it) }
+            } finally {
+                _syncing.value = false
             }
-            flushPending(acc)
-            refreshChats()
-            _openChat.value?.let { loadMessages(it) }
-        } finally {
-            _syncing.value = false
         }
     }
 
@@ -284,7 +286,8 @@ class AppRepository private constructor(context: Context) {
     }
 
     private suspend fun flushPending(acc: Account) {
-        for (contact in db.listContacts()) {
+        val contacts = db.listContacts()
+        for (contact in contacts) {
             val pending = db.pendingMessages(contact.email)
             if (pending.isEmpty()) continue
             if (contact.pubkey == null) {
