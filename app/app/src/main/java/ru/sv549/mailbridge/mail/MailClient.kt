@@ -149,7 +149,7 @@ class MailClient(private val acct: MailAccount) {
         store.connect(acct.email, acct.password)
         var woke = false
         try {
-            val inbox = store.getFolder("INBOX") as com.sun.mail.imap.IMAPFolder
+            val inbox = store.getFolder("INBOX") as org.eclipse.angus.mail.imap.IMAPFolder
             inbox.open(Folder.READ_ONLY)
             val t = Thread {
                 try { inbox.idle(); woke = true } catch (_: Exception) { }
